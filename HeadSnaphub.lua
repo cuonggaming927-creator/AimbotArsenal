@@ -1,211 +1,314 @@
 --========================================
--- HEAD SNAP HUB - AIMBOT ARSENAL
--- DRAG + COLLAPSE | AIMBOT + ESP + GUI FOV
--- WORK 100% (NO DRAWING CIRCLE)
--- FIXED 100% WALL CHECK + ALL ERRORS
+-- HEAD SNAP HUB - PRO COMPACT MOBILE UI
+-- 260x280px | Translucent Pro Theme
 --========================================
 
-local Players = game:GetService("Players")
+local Players          = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
-local TweenService = game:GetService("TweenService")
-local RunService = game:GetService("RunService")
-local player = Players.LocalPlayer
-local Camera = workspace.CurrentCamera
+local TweenService     = game:GetService("TweenService")
+local RunService       = game:GetService("RunService")
+local player           = Players.LocalPlayer
+local Camera           = workspace.CurrentCamera
 
 --================ SETTINGS =================
-local ESP_ENABLED = true
-local ESP_COLOR = Color3.fromRGB(0,255,0)
-local ESP_THICKNESS = 1.5
-local FOV_ENABLED = true
-local FOV_RADIUS = 300
-local FOV_COLOR = Color3.fromRGB(255,0,0)
+local ESP_ENABLED       = true
+local ESP_COLOR         = Color3.fromRGB(0, 255, 140)
+local ESP_THICKNESS     = 1.5
+local FOV_ENABLED       = true
+local FOV_RADIUS        = 300
+local FOV_COLOR         = Color3.fromRGB(255, 45, 55)
 local WALLCHECK_ENABLED = true
 local TEAMCHECK_ENABLED = true
-local aimbot = false
-local ESP_Boxes = {}
+local aimbot            = false
+local ESP_Boxes         = {}
+
+--================ THEME =================
+local THEME = {
+    Bg        = Color3.fromRGB(14, 16, 23),
+    Header    = Color3.fromRGB(20, 23, 33),
+    Card      = Color3.fromRGB(22, 25, 36),
+    CardHover = Color3.fromRGB(30, 34, 48),
+    Stroke    = Color3.fromRGB(44, 50, 70),
+    Accent    = Color3.fromRGB(0, 160, 255),
+    Accent2   = Color3.fromRGB(0, 225, 255),
+    TextMain  = Color3.fromRGB(240, 244, 255),
+    TextMuted = Color3.fromRGB(142, 150, 175),
+    OffSwitch = Color3.fromRGB(52, 57, 78),
+    StatusOn  = Color3.fromRGB(16, 235, 165),
+    StatusOff = Color3.fromRGB(239, 68, 68),
+}
+
+local TWEEN_FAST = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+local TWEEN_UI   = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
 --================ UI ROOT =================
+local playerGui = player:WaitForChild("PlayerGui")
+local oldGui = playerGui:FindFirstChild("HeadSnapHubGui")
+if oldGui then oldGui:Destroy() end
+
 local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "HeadSnapHubGui"
 ScreenGui.ResetOnSpawn = false
-ScreenGui.Parent = player:WaitForChild("PlayerGui")
+ScreenGui.IgnoreGuiInset = true
+ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+ScreenGui.Parent = playerGui
 
 --================ FOV GUI =================
 local FOVFrame = Instance.new("Frame", ScreenGui)
-FOVFrame.Size = UDim2.fromOffset(FOV_RADIUS*2, FOV_RADIUS*2)
+FOVFrame.Size = UDim2.fromOffset(FOV_RADIUS * 2, FOV_RADIUS * 2)
 FOVFrame.BackgroundTransparency = 1
 FOVFrame.Visible = FOV_ENABLED
 FOVFrame.ZIndex = 1e6
 FOVFrame.AnchorPoint = Vector2.new(0.5, 0.5)
+FOVFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
 
 local FOVStroke = Instance.new("UIStroke", FOVFrame)
 FOVStroke.Color = FOV_COLOR
 FOVStroke.Thickness = 2
+FOVStroke.Transparency = 0.1
+Instance.new("UICorner", FOVFrame).CornerRadius = UDim.new(1, 0)
 
-local FOVCorner = Instance.new("UICorner", FOVFrame)
-FOVCorner.CornerRadius = UDim.new(1, 0)
+--================ MAIN UI (260x280) =================
+local EXPANDED_SIZE  = UDim2.new(0, 260, 0, 280)
+local COLLAPSED_SIZE = UDim2.new(0, 260, 0, 36)
 
---================ MAIN UI =================
 local MainFrame = Instance.new("Frame", ScreenGui)
-MainFrame.Size = UDim2.new(0,260,0,400)
-MainFrame.Position = UDim2.new(0.5,-130,0.5,-165)
-MainFrame.BackgroundColor3 = Color3.fromRGB(20,20,20)
+MainFrame.Size = EXPANDED_SIZE
+MainFrame.Position = UDim2.new(0.5, -130, 0.5, -140)
+MainFrame.BackgroundColor3 = THEME.Bg
+MainFrame.BackgroundTransparency = 0.22
 MainFrame.BorderSizePixel = 0
 MainFrame.Active = true
+MainFrame.ClipsDescendants = true
 MainFrame.Visible = false
-Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0,16)  -- Bo góc MainFrame
--- ===== VIỀN XANH + GRADIENT TRẮNG CHẠY =====
-local MainStroke = Instance.new("UIStroke", MainFrame)
-MainStroke.Color = Color3.fromRGB(0,150,255)
-MainStroke.Thickness = 2.5
-MainStroke.Transparency = 0
-MainStroke.LineJoinMode = Enum.LineJoinMode.Round
+Instance.new("UICorner", MainFrame).CornerRadius = UDim.new(0, 14)
 
+local MainStroke = Instance.new("UIStroke", MainFrame)
+MainStroke.Color = Color3.new(1, 1, 1)
+MainStroke.Thickness = 1.8
 local StrokeGradient = Instance.new("UIGradient", MainStroke)
 StrokeGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 150, 255)),
-    ColorSequenceKeypoint.new(0.3, Color3.fromRGB(0, 150, 255)),
-    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
-    ColorSequenceKeypoint.new(0.7, Color3.fromRGB(0, 150, 255)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(0, 150, 255))
+    ColorSequenceKeypoint.new(0,   THEME.Accent),
+    ColorSequenceKeypoint.new(0.5, THEME.Accent2),
+    ColorSequenceKeypoint.new(1,   THEME.Accent),
 })
-StrokeGradient.Transparency = NumberSequence.new(0)
 StrokeGradient.Rotation = 45
--- HEADER (BO GÓC)
+
+--================ HEADER (36px) =================
 local Header = Instance.new("Frame", MainFrame)
-Header.Size = UDim2.new(1,0,0,42)
-Header.BackgroundColor3 = Color3.fromRGB(30,30,30)
+Header.Size = UDim2.new(1, 0, 0, 36)
+Header.BackgroundColor3 = THEME.Header
+Header.BackgroundTransparency = 0.25
 Header.BorderSizePixel = 0
-Header.Active = true
+Instance.new("UICorner", Header).CornerRadius = UDim.new(0, 14)
 
--- BO GÓC NHẸ CHO HEADER (LUÔN CÓ)
-local HeaderCorner = Instance.new("UICorner", Header)
-HeaderCorner.CornerRadius = UDim.new(0, 12)  -- Bo góc 8px (nhẹ hơn MainFrame)
+local HeaderLine = Instance.new("Frame", Header)
+HeaderLine.Size = UDim2.new(1, 0, 0, 1)
+HeaderLine.Position = UDim2.new(0, 0, 1, -1)
+HeaderLine.BackgroundColor3 = THEME.Stroke
+HeaderLine.BackgroundTransparency = 0.3
+HeaderLine.BorderSizePixel = 0
 
--- KHÔNG VIỀN (sẽ thêm khi thu gọn)
+local StatusDot = Instance.new("Frame", Header)
+StatusDot.Size = UDim2.new(0, 8, 0, 8)
+StatusDot.Position = UDim2.new(0, 12, 0.5, -4)
+StatusDot.BackgroundColor3 = THEME.StatusOff
+StatusDot.BorderSizePixel = 0
+Instance.new("UICorner", StatusDot).CornerRadius = UDim.new(1, 0)
+
 local Title = Instance.new("TextLabel", Header)
-Title.Size = UDim2.new(1,-50,1,0)
-Title.Position = UDim2.new(0,12,0,0)
+Title.Size = UDim2.new(0, 110, 1, 0)
+Title.Position = UDim2.new(0, 26, 0, 0)
 Title.BackgroundTransparency = 1
-Title.Text = "HEAD SNAP HUB"
-Title.TextColor3 = Color3.new(1,1,1)
-Title.Font = Enum.Font.SourceSansBold
-Title.TextSize = 18
+Title.Text = "HEAD SNAP"
+Title.TextColor3 = THEME.TextMain
+Title.Font = Enum.Font.GothamBlack
+Title.TextSize = 13
 Title.TextXAlignment = Enum.TextXAlignment.Left
 
+local HubBadge = Instance.new("TextLabel", Header)
+HubBadge.Size = UDim2.new(0, 36, 0, 16)
+HubBadge.Position = UDim2.new(0, 112, 0.5, -8)
+HubBadge.BackgroundColor3 = THEME.Accent
+HubBadge.BackgroundTransparency = 0.15
+HubBadge.BorderSizePixel = 0
+HubBadge.Text = "PRO"
+HubBadge.TextColor3 = Color3.new(1, 1, 1)
+HubBadge.Font = Enum.Font.GothamBold
+HubBadge.TextSize = 10
+Instance.new("UICorner", HubBadge).CornerRadius = UDim.new(0, 5)
+
 local CollapseBtn = Instance.new("TextButton", Header)
-CollapseBtn.Size = UDim2.new(0,40,1,0)
-CollapseBtn.Position = UDim2.new(1,-42,0,0)
-CollapseBtn.BackgroundTransparency = 1
+CollapseBtn.Size = UDim2.new(0, 28, 0, 24)
+CollapseBtn.Position = UDim2.new(1, -35, 0.5, -12)
+CollapseBtn.BackgroundColor3 = THEME.Card
+CollapseBtn.BackgroundTransparency = 0.3
+CollapseBtn.BorderSizePixel = 0
+CollapseBtn.AutoButtonColor = false
 CollapseBtn.Text = "−"
-CollapseBtn.TextColor3 = Color3.new(1,1,1)
-CollapseBtn.Font = Enum.Font.SourceSansBold
-CollapseBtn.TextSize = 22
+CollapseBtn.TextColor3 = THEME.TextMuted
+CollapseBtn.Font = Enum.Font.GothamBold
+CollapseBtn.TextSize = 16
+Instance.new("UICorner", CollapseBtn).CornerRadius = UDim.new(0, 6)
 
+--================ CONTENT =================
 local Content = Instance.new("Frame", MainFrame)
-Content.Size = UDim2.new(1,0,1,-42)
-Content.Position = UDim2.new(0,0,0,42)
-Content.BackgroundColor3 = Color3.fromRGB(15,15,15)
+Content.Size = UDim2.new(1, 0, 1, -36)
+Content.Position = UDim2.new(0, 0, 0, 36)
 Content.BackgroundTransparency = 1
-Content.BorderSizePixel = 0
--- THANH TAB (CAO 40px)
-local TabBar = Instance.new("Frame", Content)
-TabBar.Size = UDim2.new(1, 0, 0, 40)
-TabBar.Position = UDim2.new(0, 0, 0, 0)
-TabBar.BackgroundColor3 = Color3.fromRGB(20,20,20)  -- Màu đậm
-TabBar.BorderSizePixel = 0
 
--- Bo góc trên cho TabBar
-local TabBarCorner = Instance.new("UICorner", TabBar)
-TabBarCorner.CornerRadius = UDim.new(0, 16)
+-- Helper tạo Toggle Row (34px height)
+local function MakeToggle(labelText, y, initialState)
+    local btn = Instance.new("TextButton", Content)
+    btn.Size = UDim2.new(1, -20, 0, 34)
+    btn.Position = UDim2.new(0, 10, 0, y)
+    btn.BackgroundColor3 = THEME.Card
+    btn.BackgroundTransparency = 0.3
+    btn.BorderSizePixel = 0
+    btn.AutoButtonColor = false
+    btn.Text = ""
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 9)
 
--- TẠO NÚT TAB "MAIN"
-local MainTab = Instance.new("TextButton", TabBar)
-MainTab.Size = UDim2.new(0, 100, 0, 30)  -- Rộng 100px, cao 30px
-MainTab.Position = UDim2.new(0, 10, 0, 5)  -- Cách trái 10px, cách trên 5px
-MainTab.BackgroundColor3 = Color3.fromRGB(60,60,60)  -- Màu xám (đang chọn)
-MainTab.BorderSizePixel = 0
-MainTab.Text = "MAIN"
-MainTab.TextColor3 = Color3.new(1,1,1)
-MainTab.Font = Enum.Font.SourceSansBold
-MainTab.TextSize = 16
-Instance.new("UICorner", MainTab).CornerRadius = UDim.new(0, 6)
+    local stroke = Instance.new("UIStroke", btn)
+    stroke.Thickness = 1
+    stroke.Color = initialState and THEME.Accent or THEME.Stroke
 
--- (CÓ THỂ THÊM TAB KHÁC NẾU MUỐN, NHƯNG MÀY CHỈ CẦN 1 TAB)
--- ========== CONTAINER CỦA TAB MAIN ==========
-local MainContainer = Instance.new("Frame", Content)
-MainContainer.Size = UDim2.new(1, 0, 1, -40)     -- Cao = Content - 40px (trừ phần TabBar)
-MainContainer.Position = UDim2.new(0, 0, 0, 40)  -- Đặt ngay dưới TabBar
-MainContainer.BackgroundColor3 = Color3.fromRGB(15,15,15)  -- Cùng màu với Content
-MainContainer.BackgroundTransparency = 0
-MainContainer.BorderSizePixel = 0
-local MainContainerCorner = Instance.new("UICorner", MainContainer)
-MainContainerCorner.CornerRadius = UDim.new(0, 16)  -- Bo góc 12px
+    local lbl = Instance.new("TextLabel", btn)
+    lbl.Size = UDim2.new(1, -64, 1, 0)
+    lbl.Position = UDim2.new(0, 12, 0, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Text = labelText
+    lbl.TextColor3 = initialState and THEME.TextMain or THEME.TextMuted
+    lbl.Font = Enum.Font.GothamBold
+    lbl.TextSize = 12
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
 
-local function MakeButton(text, y)
-    local b = Instance.new("TextButton", MainContainer)
-    b.Size = UDim2.new(1,-20,0,42)
-    b.Position = UDim2.new(0,10,0,y)
-    b.BackgroundColor3 = Color3.fromRGB(45,45,45)
+    local track = Instance.new("Frame", btn)
+    track.Size = UDim2.new(0, 38, 0, 20)
+    track.Position = UDim2.new(1, -48, 0.5, -10)
+    track.BackgroundColor3 = initialState and THEME.Accent or THEME.OffSwitch
+    track.BorderSizePixel = 0
+    Instance.new("UICorner", track).CornerRadius = UDim.new(1, 0)
+
+    local knob = Instance.new("Frame", track)
+    knob.Size = UDim2.new(0, 14, 0, 14)
+    knob.Position = initialState and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+    knob.BackgroundColor3 = Color3.new(1, 1, 1)
+    knob.BorderSizePixel = 0
+    Instance.new("UICorner", knob).CornerRadius = UDim.new(1, 0)
+
+    local function setVisual(isOn)
+        TweenService:Create(track, TWEEN_FAST, {
+            BackgroundColor3 = isOn and THEME.Accent or THEME.OffSwitch
+        }):Play()
+        TweenService:Create(knob, TWEEN_FAST, {
+            Position = isOn and UDim2.new(1, -17, 0.5, -7) or UDim2.new(0, 3, 0.5, -7)
+        }):Play()
+        TweenService:Create(stroke, TWEEN_FAST, {
+            Color = isOn and THEME.Accent or THEME.Stroke
+        }):Play()
+        lbl.TextColor3 = isOn and THEME.TextMain or THEME.TextMuted
+    end
+
+    return btn, setVisual
+end
+
+-- Rows: y = 8, 46, 84, 122 (FOV +/-), 160, 198
+local AimBtn, SetAimVisual        = MakeToggle("AIMBOT", 8, aimbot)
+local EspBtn, SetEspVisual        = MakeToggle("ESP BOX", 46, ESP_ENABLED)
+local FovBtn, SetFovVisual        = MakeToggle("FOV CIRCLE", 84, FOV_ENABLED)
+local WallCheckBtn, SetWallVisual = MakeToggle("WALL CHECK", 160, WALLCHECK_ENABLED)
+local TeamCheckBtn, SetTeamVisual = MakeToggle("TEAM CHECK", 198, TEAMCHECK_ENABLED)
+
+--================ FOV ROW (Minus | Label | Plus) =================
+local FovRow = Instance.new("Frame", Content)
+FovRow.Size = UDim2.new(1, -20, 0, 34)
+FovRow.Position = UDim2.new(0, 10, 0, 122)
+FovRow.BackgroundColor3 = THEME.Card
+FovRow.BackgroundTransparency = 0.3
+FovRow.BorderSizePixel = 0
+Instance.new("UICorner", FovRow).CornerRadius = UDim.new(0, 9)
+
+local FovRowStroke = Instance.new("UIStroke", FovRow)
+FovRowStroke.Thickness = 1
+FovRowStroke.Color = THEME.Stroke
+
+local function makeStepBtn(text, pos)
+    local b = Instance.new("TextButton", FovRow)
+    b.Size = UDim2.new(0, 34, 0, 26)
+    b.Position = pos
+    b.BackgroundColor3 = THEME.Header
+    b.BackgroundTransparency = 0.25
     b.BorderSizePixel = 0
+    b.AutoButtonColor = false
     b.Text = text
-    b.TextColor3 = Color3.new(1,1,1)
-    b.Font = Enum.Font.SourceSansBold
+    b.TextColor3 = THEME.TextMain
+    b.Font = Enum.Font.GothamBold
     b.TextSize = 16
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0,8)
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+
+    b.MouseEnter:Connect(function()
+        TweenService:Create(b, TWEEN_FAST, { BackgroundColor3 = THEME.CardHover }):Play()
+    end)
+    b.MouseLeave:Connect(function()
+        TweenService:Create(b, TWEEN_FAST, { BackgroundColor3 = THEME.Header }):Play()
+    end)
     return b
 end
 
-local AimBtn = MakeButton("Aimbot : OFF", 10)
-local EspBtn = MakeButton("ESP : ON", 62)
-local FovBtn = MakeButton("FOV : ON", 114)
-local WallCheckBtn = MakeButton("Wall Check : ON", 218)
-local TeamCheckBtn = MakeButton("Team Check : ON", 270)  -- Đặt ở y = 270
---================ FOV +/- BUTTON =================
-local FovPlus = Instance.new("TextButton", MainContainer)
-FovPlus.Size = UDim2.new(0.5,-15,0,36)
-FovPlus.Position = UDim2.new(0,10,0,166)
-FovPlus.BackgroundColor3 = Color3.fromRGB(55,55,55)
-FovPlus.Text = "+"
-FovPlus.TextColor3 = Color3.new(1,1,1)
-FovPlus.Font = Enum.Font.SourceSansBold
-FovPlus.TextSize = 22
-Instance.new("UICorner", FovPlus).CornerRadius = UDim.new(0,8)
+local FovMinus = makeStepBtn("−", UDim2.new(0, 4, 0.5, -13))
+local FovPlus  = makeStepBtn("+", UDim2.new(1, -38, 0.5, -13))
 
-local FovMinus = Instance.new("TextButton", MainContainer)
-FovMinus.Size = UDim2.new(0.5,-15,0,36)
-FovMinus.Position = UDim2.new(0.5,5,0,166)
-FovMinus.BackgroundColor3 = Color3.fromRGB(55,55,55)
-FovMinus.Text = "−"
-FovMinus.TextColor3 = Color3.new(1,1,1)
-FovMinus.Font = Enum.Font.SourceSansBold
-FovMinus.TextSize = 22
-Instance.new("UICorner", FovMinus).CornerRadius = UDim.new(0,8)
+local FOVValueLabel = Instance.new("TextLabel", FovRow)
+FOVValueLabel.Size = UDim2.new(1, -84, 1, 0)
+FOVValueLabel.Position = UDim2.new(0, 42, 0, 0)
+FOVValueLabel.BackgroundTransparency = 1
+FOVValueLabel.Text = "FOV RADIUS : " .. FOV_RADIUS
+FOVValueLabel.TextColor3 = THEME.Accent2
+FOVValueLabel.Font = Enum.Font.GothamBold
+FOVValueLabel.TextSize = 12
 
 --================ BUTTON EVENTS =================
+local function UpdateStatusDot()
+    TweenService:Create(StatusDot, TWEEN_FAST, {
+        BackgroundColor3 = aimbot and THEME.StatusOn or THEME.StatusOff
+    }):Play()
+end
+
 FovBtn.MouseButton1Click:Connect(function()
     FOV_ENABLED = not FOV_ENABLED
-    FovBtn.Text = FOV_ENABLED and "FOV : ON" or "FOV : OFF"
+    SetFovVisual(FOV_ENABLED)
     FOVFrame.Visible = FOV_ENABLED
 end)
 
 WallCheckBtn.MouseButton1Click:Connect(function()
     WALLCHECK_ENABLED = not WALLCHECK_ENABLED
-    WallCheckBtn.Text = WALLCHECK_ENABLED and "Wall Check : ON" or "Wall Check : OFF"
+    SetWallVisual(WALLCHECK_ENABLED)
 end)
 
---================ DRAG FIX =================
-local dragging = false
-local dragInput
-local dragStart
-local startPos
+--================ FOV +/- =================
+local FOV_MIN, FOV_MAX, FOV_STEP = 50, 600, 25
 
-local function update(input)
+FovPlus.MouseButton1Click:Connect(function()
+    FOV_RADIUS = math.clamp(FOV_RADIUS + FOV_STEP, FOV_MIN, FOV_MAX)
+    FOVValueLabel.Text = "FOV RADIUS : " .. FOV_RADIUS
+    FOVFrame.Size = UDim2.fromOffset(FOV_RADIUS * 2, FOV_RADIUS * 2)
+end)
+
+FovMinus.MouseButton1Click:Connect(function()
+    FOV_RADIUS = math.clamp(FOV_RADIUS - FOV_STEP, FOV_MIN, FOV_MAX)
+    FOVValueLabel.Text = "FOV RADIUS : " .. FOV_RADIUS
+    FOVFrame.Size = UDim2.fromOffset(FOV_RADIUS * 2, FOV_RADIUS * 2)
+end)
+
+--================ DRAG =================
+local dragging, dragInput, dragStart, startPos = false, nil, nil, nil
+
+local function updateDrag(input)
     local delta = input.Position - dragStart
     MainFrame.Position = UDim2.new(
-        startPos.X.Scale,
-        startPos.X.Offset + delta.X,
-        startPos.Y.Scale,
-        startPos.Y.Offset + delta.Y
+        startPos.X.Scale, startPos.X.Offset + delta.X,
+        startPos.Y.Scale, startPos.Y.Offset + delta.Y
     )
 end
 
@@ -215,11 +318,9 @@ Header.InputBegan:Connect(function(input)
         dragging = true
         dragStart = input.Position
         startPos = MainFrame.Position
-        input.Changed:Connect(function()
-            if input.UserInputState == Enum.UserInputState.End then
-                dragging = false
-            end
-        end)
+        if input.UserInputType == Enum.UserInputType.Touch then
+            dragInput = input
+        end
     end
 end)
 
@@ -232,124 +333,74 @@ end)
 
 UserInputService.InputChanged:Connect(function(input)
     if input == dragInput and dragging then
-        update(input)
+        updateDrag(input)
     end
 end)
 
---================ COLLAPSE =================
+UserInputService.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1
+    or input == dragInput then
+        dragging = false
+    end
+end)
+
+--================ COLLAPSE (280px) =================
 local collapsed = false
 CollapseBtn.MouseButton1Click:Connect(function()
     collapsed = not collapsed
     Content.Visible = not collapsed
+    HeaderLine.Visible = not collapsed
     CollapseBtn.Text = collapsed and "+" or "−"
-    
-    if collapsed then
-        -- THU GỌN: Ẩn viền MainFrame, thêm viền cho Header
-        
-        -- Thêm viền xanh cho Header (nếu chưa có)
-       -- if not Header:FindFirstChild("HeaderStroke") then
-           -- local HeaderStroke = Instance.new("UIStroke", Header)
-          --  HeaderStroke.Name = "HeaderStroke"
-           -- HeaderStroke.Color = Color3.fromRGB(0, 100, 255)
-          --  HeaderStroke.Thickness = 2.5
-       -- else
-          --  Header.HeaderStroke.Transparency = 0
-      --  end
-        
-        TweenService:Create(MainFrame, TweenInfo.new(0.25), {
-            Size = UDim2.new(0,260,0,42)
-        }):Play()
-        
-    else
-        -- MỞ RỘNG: Hiện viền MainFrame, xóa viền Header
-        
-        if Header:FindFirstChild("HeaderStroke") then
-            Header.HeaderStroke.Transparency = 1
-        end
-        
-        TweenService:Create(MainFrame, TweenInfo.new(0.25), {
-            Size = UDim2.new(0,260,0,400)
-        }):Play()
-    end
+    TweenService:Create(MainFrame, TWEEN_UI, {
+        Size = collapsed and COLLAPSED_SIZE or EXPANDED_SIZE
+    }):Play()
 end)
---================ TEAM CHECK FUNCTION =================
+
+--================ TEAM CHECK =================
 local function IsSameTeam(plr)
-    -- Nếu tắt team check, trả về false (coi như không cùng team)
-    if not TEAMCHECK_ENABLED then
-        return false
-    end
-    
-    -- Lấy team của mình và team của mục tiêu
-    local myTeam = player.Team
-    local theirTeam = plr.Team
-    
-    -- Nếu cả hai đều có team và giống nhau → cùng team
-    if myTeam and theirTeam and myTeam == theirTeam then
-        return true
-    end
-    
-    -- Các trường hợp khác: không cùng team
-    return false
+    if not TEAMCHECK_ENABLED then return false end
+    local myTeam, theirTeam = player.Team, plr.Team
+    return myTeam and theirTeam and myTeam == theirTeam
 end
--- TEAM CHECK BUTTON
+
 TeamCheckBtn.MouseButton1Click:Connect(function()
     TEAMCHECK_ENABLED = not TEAMCHECK_ENABLED
-    TeamCheckBtn.Text = TEAMCHECK_ENABLED and "Team Check : ON" or "Team Check : OFF"
+    SetTeamVisual(TEAMCHECK_ENABLED)
 end)
+
 --================ AIMBOT =================
 local function GetClosestTarget()
     local closest, shortest = nil, FOV_RADIUS
-    
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr ~= player and not IsSameTeam(plr) and plr.Character then
-            local hum = plr.Character:FindFirstChild("Humanoid")
+            local hum  = plr.Character:FindFirstChild("Humanoid")
             local head = plr.Character:FindFirstChild("Head")
             if hum and hum.Health > 0 and head then
                 local pos, onscreen = Camera:WorldToViewportPoint(head.Position)
-                
                 if onscreen then
-                    local dist = (Vector2.new(Camera.ViewportSize.X/2, Camera.ViewportSize.Y/2) 
+                    local dist = (Vector2.new(Camera.ViewportSize.X / 2, Camera.ViewportSize.Y / 2)
                         - Vector2.new(pos.X, pos.Y)).Magnitude
-                    
                     if FOV_ENABLED and dist <= FOV_RADIUS and dist < shortest then
-                        
                         local canAim = true
-                        
                         if WALLCHECK_ENABLED then
-                            local function IsVisible(target)
-                                local origin = Camera.CFrame.Position
-                                local direction = (target.Position - origin).Unit * (target.Position - origin).Magnitude
-                                
-                                local raycastParams = RaycastParams.new()
-                                raycastParams.FilterDescendantsInstances = {player.Character, Camera}
-                                raycastParams.FilterType = Enum.RaycastFilterType.Blacklist
-                                
-                                local result = workspace:Raycast(origin, direction, raycastParams)
-                                
-                                return result == nil or result.Instance:IsDescendantOf(target.Parent)
-                            end
-                            
-                            if not IsVisible(head) then
+                            local origin = Camera.CFrame.Position
+                            local direction = (head.Position - origin).Unit * (head.Position - origin).Magnitude
+                            local params = RaycastParams.new()
+                            params.FilterDescendantsInstances = { player.Character, Camera }
+                            params.FilterType = Enum.RaycastFilterType.Blacklist
+                            local result = workspace:Raycast(origin, direction, params)
+                            if result and not result.Instance:IsDescendantOf(head.Parent) then
                                 canAim = false
                             end
                         end
-                        
-                        if canAim then
-                            shortest, closest = dist, head
-                        end
-                        
-                    end -- ĐÓNG if FOV_ENABLED
-                    
-                end -- ĐÓNG if onscreen
-                
-            end -- ĐÓNG if hum and head
-            
-        end -- ĐÓNG if plr ~= player
-        
-    end -- ĐÓNG for
-    
+                        if canAim then shortest, closest = dist, head end
+                    end
+                end
+            end
+        end
+    end
     return closest
-end -- ĐÓNG function
+end
 
 RunService.RenderStepped:Connect(function()
     if aimbot and FOV_ENABLED then
@@ -362,48 +413,31 @@ end)
 
 AimBtn.MouseButton1Click:Connect(function()
     aimbot = not aimbot
-    AimBtn.Text = aimbot and "Aimbot : ON" or "Aimbot : OFF"
+    SetAimVisual(aimbot)
+    UpdateStatusDot()
 end)
 
---================ ESP FIX ALL =================
-local ESP_Boxes = {}
-
+--================ ESP =================
 local function CreateESP_Player(plr)
     if plr == player then return end
-    
-    -- Đợi character load với retry
     local char = plr.Character
     local retry = 0
-    while not char and retry < 10 do
-        task.wait(0.2)
-        char = plr.Character
-        retry = retry + 1
-    end
-    
+    while not char and retry < 10 do task.wait(0.2); char = plr.Character; retry += 1 end
     if not char then return end
-    
-    -- Lấy HumanoidRootPart với retry
+
     local hrp = char:FindFirstChild("HumanoidRootPart")
     retry = 0
-    while not hrp and retry < 10 do
-        task.wait(0.2)
-        hrp = char:FindFirstChild("HumanoidRootPart")
-        retry = retry + 1
-    end
-    
+    while not hrp and retry < 10 do task.wait(0.2); hrp = char:FindFirstChild("HumanoidRootPart"); retry += 1 end
     if not hrp then return end
-    
-    -- Lấy Humanoid để check health
+
     local hum = char:FindFirstChild("Humanoid")
     if not hum then return end
-    
-    -- TÍNH KÍCH THƯỚC BOX THEO STUD
-    local boxWidth = hrp.Size.X + 2
+
+    local boxWidth  = hrp.Size.X + 2
     local boxHeight = hrp.Size.Y * 2.5
 
-    -- TẠO BILLBOARDGUI
     local Billboard = Instance.new("BillboardGui")
-    Billboard.Name = "ESP_"..plr.Name
+    Billboard.Name = "ESP_" .. plr.Name
     Billboard.AlwaysOnTop = true
     Billboard.LightInfluence = 0
     Billboard.Size = UDim2.fromScale(boxWidth, boxHeight)
@@ -411,7 +445,6 @@ local function CreateESP_Player(plr)
     Billboard.Adornee = hrp
     Billboard.Enabled = hum.Health > 0
 
-    -- TẠO FRAME (BOX)
     local Box = Instance.new("Frame", Billboard)
     Box.Name = "Box"
     Box.BackgroundColor3 = ESP_COLOR
@@ -419,100 +452,45 @@ local function CreateESP_Player(plr)
     Box.BorderSizePixel = 0
     Box.Size = UDim2.new(1, 0, 1, 0)
 
-    -- TẠO VIỀN
     local Stroke = Instance.new("UIStroke", Box)
     Stroke.Color = ESP_COLOR
     Stroke.Thickness = ESP_THICKNESS
-    Stroke.Transparency = 0
+    Instance.new("UICorner", Box).CornerRadius = UDim.new(0, 4)
 
-    -- BO GÓC
-    local Corner = Instance.new("UICorner", Box)
-    Corner.CornerRadius = UDim.new(0, 4)
-
-    -- XỬ LÝ KHI NHÂN VẬT ĐỔI (RETRY)
-    local function onCharacterAdded(newChar)
+    plr.CharacterAdded:Connect(function(newChar)
         task.wait(0.5)
         local newHrp = newChar:FindFirstChild("HumanoidRootPart")
-        if newHrp then
-            Billboard.Adornee = newHrp
-        else
-            task.wait(1)
-            newHrp = newChar:FindFirstChild("HumanoidRootPart")
-            if newHrp then
-                Billboard.Adornee = newHrp
-            end
-        end
-    end
-
-    plr.CharacterAdded:Connect(onCharacterAdded)
+        if newHrp then Billboard.Adornee = newHrp end
+    end)
 
     ESP_Boxes[plr] = Billboard
     Billboard.Parent = game:GetService("CoreGui")
 end
 
 local function RemoveESP_Player(plr)
-    local billboard = ESP_Boxes[plr]
-    if billboard then
-        billboard:Destroy()
-        ESP_Boxes[plr] = nil
-    end
+    if ESP_Boxes[plr] then ESP_Boxes[plr]:Destroy(); ESP_Boxes[plr] = nil end
 end
 
--- Tạo ESP cho các player hiện tại
-for _, plr in ipairs(Players:GetPlayers()) do
-    task.spawn(function()
-        CreateESP_Player(plr)
-    end)
-end
-
--- Kết nối sự kiện
-Players.PlayerAdded:Connect(function(plr)
-    task.spawn(function()
-        CreateESP_Player(plr)
-    end)
-end)
-
+for _, plr in ipairs(Players:GetPlayers()) do task.spawn(CreateESP_Player, plr) end
+Players.PlayerAdded:Connect(function(plr) task.spawn(CreateESP_Player, plr) end)
 Players.PlayerRemoving:Connect(RemoveESP_Player)
 
--- Update ESP mỗi frame
 RunService.RenderStepped:Connect(function()
-    if not ESP_ENABLED then
-        for _, billboard in pairs(ESP_Boxes) do
-            if billboard then
-                local box = billboard:FindFirstChild("Box")
-                if box then
-                    local stroke = box:FindFirstChildOfClass("UIStroke")
-                    if stroke then
-                        stroke.Transparency = 1
-                    end
-                end
-            end
-        end
-        return
-    end
-
     for plr, billboard in pairs(ESP_Boxes) do
-        if billboard then
-            if plr.Character then
-                local hum = plr.Character:FindFirstChild("Humanoid")
-                local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
-                
-                if hrp and hum and hum.Health > 0 then
-                    -- Cập nhật vị trí (Billboard tự động scale)
-                    local box = billboard:FindFirstChild("Box")
-                    if box then
-                        local stroke = box:FindFirstChildOfClass("UIStroke")
-                        if stroke then
-                            stroke.Transparency = 0
-                            stroke.Color = ESP_COLOR
-                        end
-                    end
+        if billboard and billboard.Parent then
+            local box = billboard:FindFirstChild("Box")
+            local stroke = box and box:FindFirstChildOfClass("UIStroke")
+            if not ESP_ENABLED then
+                if stroke then stroke.Transparency = 1 end
+                billboard.Enabled = false
+            else
+                local hum = plr.Character and plr.Character:FindFirstChild("Humanoid")
+                if hum and hum.Health > 0 then
+                    if stroke then stroke.Transparency = 0; stroke.Color = ESP_COLOR end
                     billboard.Enabled = true
                 else
                     billboard.Enabled = false
                 end
-            else
-                billboard.Enabled = false
             end
         end
     end
@@ -520,188 +498,132 @@ end)
 
 EspBtn.MouseButton1Click:Connect(function()
     ESP_ENABLED = not ESP_ENABLED
-    EspBtn.Text = ESP_ENABLED and "ESP : ON" or "ESP : OFF"
-
+    SetEspVisual(ESP_ENABLED)
     for _, billboard in pairs(ESP_Boxes) do
         if billboard then
             local box = billboard:FindFirstChild("Box")
-            if box then
-                local stroke = box:FindFirstChildOfClass("UIStroke")
-                if stroke then
-                    stroke.Transparency = ESP_ENABLED and 0 or 1
-                end
-            end
+            local stroke = box and box:FindFirstChildOfClass("UIStroke")
+            if stroke then stroke.Transparency = ESP_ENABLED and 0 or 1 end
         end
     end
 end)
---================ FOV UPDATE =================
-RunService.RenderStepped:Connect(function()
-    if not Camera then return end
-    FOVFrame.Position = UDim2.new(0.5, 0, 0.5, -35)
-    FOVFrame.Size = UDim2.fromOffset(FOV_RADIUS*2, FOV_RADIUS*2)
-end)
 
---================ FOV +/- LOGIC =================
-local FOV_MIN = 50
-local FOV_MAX = 600
-local FOV_STEP = 25
-
-FovPlus.MouseButton1Click:Connect(function()
-    FOV_RADIUS = math.clamp(FOV_RADIUS + FOV_STEP, FOV_MIN, FOV_MAX)
-    FOVValueLabel.Text = "FOV: " .. FOV_RADIUS
-end)
-
-FovMinus.MouseButton1Click:Connect(function()
-    FOV_RADIUS = math.clamp(FOV_RADIUS - FOV_STEP, FOV_MIN, FOV_MAX)
-    FOVValueLabel.Text = "FOV: " .. FOV_RADIUS
-end)
---================ INTRO LOADING =================
+--================ LOADING =================
 local LoadingGui = Instance.new("ScreenGui")
-LoadingGui.Name = "LoadingGui"
+LoadingGui.Name = "HeadSnapLoading"
 LoadingGui.ResetOnSpawn = false
-LoadingGui.Parent = player:WaitForChild("PlayerGui")
+LoadingGui.IgnoreGuiInset = true
+LoadingGui.Parent = playerGui
 
--- Bảng nền loading (giữ nguyên kích thước cũ)
 local LoadingFrame = Instance.new("Frame", LoadingGui)
-LoadingFrame.Size = UDim2.new(0, 300, 0, 200)
-LoadingFrame.Position = UDim2.new(0.5, -150, 0.5, -100)
-LoadingFrame.BackgroundColor3 = Color3.fromRGB(25, 25, 35)
+LoadingFrame.Size = UDim2.new(0, 280, 0, 160)
+LoadingFrame.Position = UDim2.new(0.5, -140, 0.5, -80)
+LoadingFrame.BackgroundColor3 = THEME.Bg
 LoadingFrame.BackgroundTransparency = 0.2
 LoadingFrame.BorderSizePixel = 0
-LoadingFrame.Active = true
-
--- Bo góc và viền
-local LoadingCorner = Instance.new("UICorner", LoadingFrame)
-LoadingCorner.CornerRadius = UDim.new(0, 16)
+Instance.new("UICorner", LoadingFrame).CornerRadius = UDim.new(0, 14)
 
 local LoadingStroke = Instance.new("UIStroke", LoadingFrame)
-LoadingStroke.Color = Color3.fromRGB(0, 150, 255)
-LoadingStroke.Thickness = 2.5
-LoadingStroke.Transparency = 0
+LoadingStroke.Color = Color3.new(1, 1, 1)
+LoadingStroke.Thickness = 1.8
+local LoadGrad = Instance.new("UIGradient", LoadingStroke)
+LoadGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, THEME.Accent),
+    ColorSequenceKeypoint.new(1, THEME.Accent2),
+})
 
--- Tiêu đề "HEAD SNAP HUB"
 local LoadingTitle = Instance.new("TextLabel", LoadingFrame)
-LoadingTitle.Size = UDim2.new(1, 0, 0, 40)
-LoadingTitle.Position = UDim2.new(0, 0, 0, 15)
+LoadingTitle.Size = UDim2.new(1, 0, 0, 30)
+LoadingTitle.Position = UDim2.new(0, 0, 0, 16)
 LoadingTitle.BackgroundTransparency = 1
 LoadingTitle.Text = "HEAD SNAP HUB"
-LoadingTitle.TextColor3 = Color3.fromRGB(0, 150, 255)
-LoadingTitle.Font = Enum.Font.GothamBold
-LoadingTitle.TextSize = 24
+LoadingTitle.TextColor3 = THEME.TextMain
+LoadingTitle.Font = Enum.Font.GothamBlack
+LoadingTitle.TextSize = 18
 
--- Dòng "loading..." với dấu ... chạy
 local LoadingText = Instance.new("TextLabel", LoadingFrame)
-LoadingText.Size = UDim2.new(1, 0, 0, 25)
-LoadingText.Position = UDim2.new(0, 0, 0, 60)
+LoadingText.Size = UDim2.new(1, 0, 0, 20)
+LoadingText.Position = UDim2.new(0, 0, 0, 48)
 LoadingText.BackgroundTransparency = 1
-LoadingText.Text = "loading"
-LoadingText.TextColor3 = Color3.fromRGB(255, 255, 255)
-LoadingText.Font = Enum.Font.Gotham
-LoadingText.TextSize = 18
+LoadingText.Text = "Initializing..."
+LoadingText.TextColor3 = THEME.Accent2
+LoadingText.Font = Enum.Font.GothamBold
+LoadingText.TextSize = 12
 
--- THANH TIẾN TRÌNH (BAR) - ĐẶT GIỮA
 local ProgressBarBg = Instance.new("Frame", LoadingFrame)
-ProgressBarBg.Size = UDim2.new(0.8, 0, 0, 12)
-ProgressBarBg.Position = UDim2.new(0.1, 0, 0, 95)
-ProgressBarBg.BackgroundColor3 = Color3.fromRGB(40, 40, 50)
+ProgressBarBg.Size = UDim2.new(0.82, 0, 0, 8)
+ProgressBarBg.Position = UDim2.new(0.09, 0, 0, 82)
+ProgressBarBg.BackgroundColor3 = THEME.Card
+ProgressBarBg.BackgroundTransparency = 0.25
 ProgressBarBg.BorderSizePixel = 0
-local ProgressBarBgCorner = Instance.new("UICorner", ProgressBarBg)
-ProgressBarBgCorner.CornerRadius = UDim.new(0, 6)
+Instance.new("UICorner", ProgressBarBg).CornerRadius = UDim.new(1, 0)
 
--- THANH TIẾN TRÌNH (FILL - phần chạy)
 local ProgressBarFill = Instance.new("Frame", ProgressBarBg)
 ProgressBarFill.Size = UDim2.new(0, 0, 1, 0)
-ProgressBarFill.Position = UDim2.new(0, 0, 0, 0)
-ProgressBarFill.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
+ProgressBarFill.BackgroundColor3 = Color3.new(1, 1, 1)
 ProgressBarFill.BorderSizePixel = 0
-local ProgressBarFillCorner = Instance.new("UICorner", ProgressBarFill)
-ProgressBarFillCorner.CornerRadius = UDim.new(0, 6)
+Instance.new("UICorner", ProgressBarFill).CornerRadius = UDim.new(1, 0)
 
--- PHẦN TRĂM HIỂN THỊ (nằm bên phải thanh)
+local BarGrad = Instance.new("UIGradient", ProgressBarFill)
+BarGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, THEME.Accent),
+    ColorSequenceKeypoint.new(1, THEME.Accent2),
+})
+
 local PercentText = Instance.new("TextLabel", LoadingFrame)
-PercentText.Size = UDim2.new(1, 0, 0, 20)
-PercentText.Position = UDim2.new(0, 0, 0, 110)
+PercentText.Size = UDim2.new(1, 0, 0, 18)
+PercentText.Position = UDim2.new(0, 0, 0, 96)
 PercentText.BackgroundTransparency = 1
 PercentText.Text = "0%"
-PercentText.TextColor3 = Color3.fromRGB(200, 200, 200)
-PercentText.Font = Enum.Font.Gotham
-PercentText.TextSize = 14
+PercentText.TextColor3 = THEME.TextMain
+PercentText.Font = Enum.Font.GothamBold
+PercentText.TextSize = 12
 
--- Dòng cảm ơn
 local ThankYouText = Instance.new("TextLabel", LoadingFrame)
-ThankYouText.Size = UDim2.new(1, 0, 0, 25)
-ThankYouText.Position = UDim2.new(0, 0, 0, 140)
+ThankYouText.Size = UDim2.new(1, 0, 0, 18)
+ThankYouText.Position = UDim2.new(0, 0, 0, 126)
 ThankYouText.BackgroundTransparency = 1
-ThankYouText.Text = "thank you for using Head Snap Hub"
-ThankYouText.TextColor3 = Color3.fromRGB(150, 150, 150)
+ThankYouText.Text = "Thank you for using Head Snap Hub"
+ThankYouText.TextColor3 = THEME.TextMuted
 ThankYouText.Font = Enum.Font.Gotham
-ThankYouText.TextSize = 12
+ThankYouText.TextSize = 11
 
--- ===== HIỆU ỨNG CHẠY DẤU ... =====
 task.spawn(function()
-    local dotCount = 0
+    local n = 0
     while LoadingGui and LoadingGui.Parent do
-        dotCount = dotCount + 1
-        if dotCount > 3 then dotCount = 1 end
-        
-        local dots = string.rep(".", dotCount)
-        LoadingText.Text = "loading" .. dots
-        
-        task.wait(0.5)
+        n = (n % 3) + 1
+        LoadingText.Text = "Initializing" .. string.rep(".", n)
+        task.wait(0.35)
     end
 end)
 
--- ===== LOADING VỚI THỜI GIAN NGẪU NHIÊN 3-10 GIÂY =====
 task.spawn(function()
-    -- Random thời gian từ 3 đến 10 giây (bước 0.5)
-    local randomTime = math.random(6, 20) / 2
+    local randomTime = math.random(6, 16) / 2
     local steps = 30
     local waitTime = randomTime / steps
-    
-    -- Lấy chiều rộng thực tế của thanh
-    local barWidth = ProgressBarBg.AbsoluteSize.X
-    if barWidth == 0 then
-        -- Nếu chưa render, tạm dùng 200
-        barWidth = 200
-    end
-    
     for i = 0, steps do
-        local percent = (i / steps) * 100
-        local fillWidth = (i / steps) * barWidth
-        
-        ProgressBarFill.Size = UDim2.new(0, fillWidth, 1, 0)
-        PercentText.Text = string.format("%.0f%%", percent)
-        
+        local p = i / steps
+        TweenService:Create(ProgressBarFill, TweenInfo.new(waitTime, Enum.EasingStyle.Linear), {
+            Size = UDim2.new(p, 0, 1, 0)
+        }):Play()
+        PercentText.Text = string.format("%.0f%%", p * 100)
         task.wait(waitTime)
     end
-    
-    -- Đảm bảo 100%
-    ProgressBarFill.Size = UDim2.new(1, 0, 1, 0)
+
+    LoadingText.Text = "Ready!"
     PercentText.Text = "100%"
-    task.wait(0.2)
-    
-    -- Hiệu ứng mờ dần
-    for i = 0, 1, 0.1 do
-        LoadingFrame.BackgroundTransparency = i
-        LoadingTitle.TextTransparency = i
-        LoadingText.TextTransparency = i
-        ThankYouText.TextTransparency = i
-        PercentText.TextTransparency = i
-        ProgressBarBg.BackgroundTransparency = i
-        ProgressBarFill.BackgroundTransparency = i
-        LoadingStroke.Transparency = i
-        task.wait(0.03)
+    task.wait(0.25)
+
+    local fadeInfo = TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    TweenService:Create(LoadingFrame, fadeInfo, { BackgroundTransparency = 1 }):Play()
+    TweenService:Create(LoadingStroke, fadeInfo, { Transparency = 1 }):Play()
+    TweenService:Create(ProgressBarBg, fadeInfo, { BackgroundTransparency = 1 }):Play()
+    TweenService:Create(ProgressBarFill, fadeInfo, { BackgroundTransparency = 1 }):Play()
+    for _, lbl in ipairs({ LoadingTitle, LoadingText, PercentText, ThankYouText }) do
+        TweenService:Create(lbl, fadeInfo, { TextTransparency = 1 }):Play()
     end
-    
+
+    task.wait(0.3)
     LoadingGui:Destroy()
-    
-    -- HIỆN MENU
     MainFrame.Visible = true
-    Header.Visible = true
-    Content.Visible = true
-    TabBar.Visible = true
-    MainContainer.Visible = true
 end)
---========================================
--- END OF SCRIPT - NO ERRORS
---========================================
